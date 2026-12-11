@@ -277,3 +277,52 @@ def test_delete_event_without_token():
     response = client.delete("/api/events/1")
 
     assert response.status_code == 401
+
+def test_get_current_user_profile():
+    client.post(
+        "/api/auth/register",
+        json={
+            "name": "Profile User",
+            "email": "profile@example.com",
+            "password": "TestPassword123"
+        }
+    )
+
+    login = client.post(
+        "/api/auth/login",
+        json={
+            "email": "profile@example.com",
+            "password": "TestPassword123"
+        }
+    )
+
+    token = login.json()["access_token"]
+
+    response = client.get(
+        "/api/auth/me",
+        headers={"Authorization": f"Bearer {token}"}
+    )
+
+    assert response.status_code == 200
+
+    data = response.json()
+
+    assert data["name"] == "Profile User"
+    assert data["email"] == "profile@example.com"
+    assert data["role"] == "user"
+    assert "password_hash" not in data
+
+
+def test_get_profile_without_login():
+    response = client.get("/api/auth/me")
+
+    assert response.status_code == 401
+
+
+def test_get_profile_with_invalid_token():
+    response = client.get(
+        "/api/auth/me",
+        headers={"Authorization": "Bearer invalid-token"}
+    )
+
+    assert response.status_code == 401

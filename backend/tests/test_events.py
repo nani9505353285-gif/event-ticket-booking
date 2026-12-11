@@ -49,3 +49,41 @@ def test_event_is_saved():
     assert response.status_code == 200
     assert len(response.json()) == 1
     assert response.json()[0] == created.json()
+
+def test_negative_ticket_price():
+    event = {
+        "name": "Music Concert",
+        "location": "Hyderabad",
+        "date": "2027-02-20",
+        "price": -500,
+        "available_tickets": 100
+    }
+
+    response = client.post("/api/events", json=event)
+    assert response.status_code == 422
+
+
+def test_negative_available_tickets():
+    event = {
+        "name": "Cricket Match",
+        "location": "Hyderabad",
+        "date": "2027-02-20",
+        "price": 500,
+        "available_tickets": -10
+    }
+
+    response = client.post("/api/events", json=event)
+    assert response.status_code == 422
+
+
+def test_empty_event_name():
+    event = {
+        "name": "",
+        "location": "Hyderabad",
+        "date": "2027-02-20",
+        "price": 500,
+        "available_tickets": 100
+    }
+
+    response = client.post("/api/events", json=event)
+    assert response.status_code == 422

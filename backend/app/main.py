@@ -370,3 +370,13 @@ def get_booking_history(
         ).fetchall()
 
         return [dict(booking) for booking in bookings]
+    
+
+@app.get("/api/auth/me")
+def get_user_profile(user=Depends(get_current_user)):
+    return {
+        "id": user["id"],
+        "name": user["name"],
+        "email": user["email"],
+        "role": user["role"]
+    }

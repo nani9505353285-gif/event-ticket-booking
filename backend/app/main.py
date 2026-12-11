@@ -150,3 +150,51 @@ def delete_event(event_id: int):
             )
 
         connection.commit()
+
+from pydantic import EmailStr
+from pwdlib import PasswordHash
+
+password_hasher = PasswordHash.recommended()
+
+
+class UserRegister(BaseModel):
+    name: str = Field(min_length=1)
+    email: EmailStr
+    password: str = Field(min_length=8, max_length=128)
+
+
+@app.post("/api/auth/register", status_code=201)
+def register_user(user: UserRegister):
+    email = user.email.lower()
+    hashed_password = password_hasher.hash(user.password)
+
+    with closing(get_connection()) as connection:
+        try:
+            cursor = connection.execute(
+                """
+                INSERT INTO users
+                (name, email, password_hash, role)
+                VALUES (?, ?, ?, ?)
+                """,
+                (
+                    user.name,
+                    email,
+                    hashed_password,
+                    "user"
+                )
+            )
+
+            connection.commit()
+
+        except sqlite3.IntegrityError:
+            raise HTTPException(
+                status_code=409,
+                detail="Email already registered"
+            )
+
+        return {
+            "id": cursor.lastrowid,
+            "name": user.name,
+            "email": email,
+            "role": "user"
+        }

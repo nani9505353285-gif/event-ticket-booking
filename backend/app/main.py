@@ -198,3 +198,57 @@ def register_user(user: UserRegister):
             "email": email,
             "role": "user"
         }
+
+import jwt
+import os
+import secrets
+from datetime import datetime, timedelta, timezone
+
+SECRET_KEY = os.getenv("JWT_SECRET") or secrets.token_hex(32)
+ALGORITHM = "HS256"
+ACCESS_TOKEN_EXPIRE_MINUTES = 60
+
+
+class UserLogin(BaseModel):
+    email: EmailStr
+    password: str = Field(min_length=1, max_length=128)
+
+
+def create_access_token(user_id: int):
+    payload = {
+        "sub": str(user_id),
+        "exp": datetime.now(timezone.utc) + timedelta(
+            minutes=ACCESS_TOKEN_EXPIRE_MINUTES
+        )
+    }
+
+    return jwt.encode(
+        payload,
+        SECRET_KEY,
+        algorithm=ALGORITHM
+    )
+
+
+@app.post("/api/auth/login")
+def login_user(user: UserLogin):
+    with closing(get_connection()) as connection:
+        account = connection.execute(
+            "SELECT * FROM users WHERE email = ?",
+            (user.email.lower(),)
+        ).fetchone()
+
+    if account is None or not password_hasher.verify(
+        user.password,
+        account["password_hash"]
+    ):
+        raise HTTPException(
+            status_code=401,
+            detail="Invalid email or password"
+        )
+
+    access_token = create_access_token(account["id"])
+
+    return {
+        "access_token": access_token,
+        "token_type": "bearer"
+    }

@@ -177,3 +177,59 @@ def test_search_no_matching_events():
 
     assert response.status_code == 200
     assert response.json() == []
+
+def test_update_event():
+    create_sample_events()
+
+    event = {
+        "event_code": "EVT101",
+        "name": "Updated Music Concert",
+        "category": "Music",
+        "location": "Hyderabad",
+        "date": "2027-02-20",
+        "price": 750,
+        "available_tickets": 150
+    }
+
+    response = client.put("/api/events/1", json=event)
+
+    assert response.status_code == 200
+    assert response.json()["name"] == "Updated Music Concert"
+    assert response.json()["price"] == 750
+
+    events = client.get("/api/events").json()
+    assert events[0]["price"] == 750
+
+
+def test_delete_event():
+    create_sample_events()
+
+    response = client.delete("/api/events/1")
+
+    assert response.status_code == 204
+
+    events = client.get("/api/events").json()
+    assert len(events) == 1
+    assert events[0]["event_code"] == "EVT102"
+
+
+def test_update_nonexistent_event():
+    event = {
+        "event_code": "EVT999",
+        "name": "Unknown Event",
+        "category": "Music",
+        "location": "Hyderabad",
+        "date": "2027-02-20",
+        "price": 500,
+        "available_tickets": 100
+    }
+
+    response = client.put("/api/events/999", json=event)
+
+    assert response.status_code == 404
+
+
+def test_delete_nonexistent_event():
+    response = client.delete("/api/events/999")
+
+    assert response.status_code == 404

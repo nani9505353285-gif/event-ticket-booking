@@ -251,3 +251,41 @@ def admin_access():
     yield
 
     app.dependency_overrides.pop(get_current_user, None)
+
+def test_create_event_with_time():
+    event = {
+        "event_code": "EVT601",
+        "name": "Evening Concert",
+        "category": "Music",
+        "location": "Hyderabad",
+        "date": "2035-02-20",
+        "time": "18:30",
+        "price": 500,
+        "available_tickets": 100
+    }
+
+    response = client.post("/api/events", json=event)
+
+    assert response.status_code == 201
+    assert response.json()["time"] == "18:30"
+
+    events = client.get("/api/events").json()
+
+    assert events[0]["time"] == "18:30"
+
+
+def test_create_event_with_invalid_time():
+    event = {
+        "event_code": "EVT602",
+        "name": "Invalid Time Event",
+        "category": "Music",
+        "location": "Hyderabad",
+        "date": "2035-02-20",
+        "time": "25:90",
+        "price": 500,
+        "available_tickets": 100
+    }
+
+    response = client.post("/api/events", json=event)
+
+    assert response.status_code == 422

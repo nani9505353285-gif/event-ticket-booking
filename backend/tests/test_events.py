@@ -122,3 +122,58 @@ def test_duplicate_event_code():
 
     second = client.post("/api/events", json=event)
     assert second.status_code == 409
+
+def create_sample_events():
+    events = [
+        {
+            "event_code": "EVT101",
+            "name": "Music Concert",
+            "category": "Music",
+            "location": "Hyderabad",
+            "date": "2027-02-20",
+            "price": 500,
+            "available_tickets": 100
+        },
+        {
+            "event_code": "EVT102",
+            "name": "Cricket Match",
+            "category": "Sports",
+            "location": "Bangalore",
+            "date": "2027-02-25",
+            "price": 1000,
+            "available_tickets": 200
+        }
+    ]
+
+    for event in events:
+        response = client.post("/api/events", json=event)
+        assert response.status_code == 201
+
+
+def test_search_events_by_name():
+    create_sample_events()
+
+    response = client.get("/api/events?search=Music")
+
+    assert response.status_code == 200
+    assert len(response.json()) == 1
+    assert response.json()[0]["name"] == "Music Concert"
+
+
+def test_filter_events_by_category():
+    create_sample_events()
+
+    response = client.get("/api/events?category=Sports")
+
+    assert response.status_code == 200
+    assert len(response.json()) == 1
+    assert response.json()[0]["category"] == "Sports"
+
+
+def test_search_no_matching_events():
+    create_sample_events()
+
+    response = client.get("/api/events?search=Football")
+
+    assert response.status_code == 200
+    assert response.json() == []

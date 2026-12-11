@@ -59,3 +59,69 @@ def test_short_password():
     )
 
     assert response.status_code == 422
+
+def register_sample_user():
+    response = client.post(
+        "/api/auth/register",
+        json={
+            "name": "Hari",
+            "email": "hari@example.com",
+            "password": "TestPassword123"
+        }
+    )
+
+    assert response.status_code == 201
+
+
+def test_login_success():
+    register_sample_user()
+
+    response = client.post(
+        "/api/auth/login",
+        json={
+            "email": "hari@example.com",
+            "password": "TestPassword123"
+        }
+    )
+
+    assert response.status_code == 200
+    assert response.json()["access_token"]
+    assert response.json()["token_type"] == "bearer"
+
+
+def test_login_wrong_password():
+    register_sample_user()
+
+    response = client.post(
+        "/api/auth/login",
+        json={
+            "email": "hari@example.com",
+            "password": "WrongPassword123"
+        }
+    )
+
+    assert response.status_code == 401
+
+
+def test_login_unknown_user():
+    response = client.post(
+        "/api/auth/login",
+        json={
+            "email": "unknown@example.com",
+            "password": "TestPassword123"
+        }
+    )
+
+    assert response.status_code == 401
+
+
+def test_login_invalid_email():
+    response = client.post(
+        "/api/auth/login",
+        json={
+            "email": "invalid-email",
+            "password": "TestPassword123"
+        }
+    )
+
+    assert response.status_code == 422

@@ -1,6 +1,6 @@
 
 from fastapi import FastAPI
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from contextlib import closing
 from app.database import get_connection, init_db
 
@@ -10,11 +10,11 @@ init_db()
 
 
 class Event(BaseModel):
-    name: str
-    location: str
-    date: str
-    price: float
-    available_tickets: int
+    name: str = Field(min_length=1)
+    location: str = Field(min_length=1)
+    date: str = Field(min_length=1)
+    price: float = Field(ge=0)
+    available_tickets: int = Field(ge=0)
 
 
 @app.get("/")

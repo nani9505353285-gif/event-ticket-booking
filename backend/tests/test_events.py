@@ -233,3 +233,21 @@ def test_delete_nonexistent_event():
     response = client.delete("/api/events/999")
 
     assert response.status_code == 404
+
+
+import pytest
+from app.security import get_current_user
+
+
+@pytest.fixture(autouse=True)
+def admin_access():
+    app.dependency_overrides[get_current_user] = lambda: {
+        "id": 1,
+        "name": "Test Admin",
+        "email": "admin@example.com",
+        "role": "admin"
+    }
+
+    yield
+
+    app.dependency_overrides.pop(get_current_user, None)

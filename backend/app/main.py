@@ -5,6 +5,8 @@ from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel, Field
 from contextlib import closing
 from app.database import get_connection, init_db
+from fastapi import Depends
+from app.security import SECRET_KEY, ALGORITHM, require_admin
 
 app = FastAPI()
 
@@ -55,7 +57,8 @@ def list_events(
         return [dict(row) for row in rows]
 
 
-@app.post("/api/events", status_code=201)
+@app.post("/api/events", status_code=201,
+          dependencies=[Depends(require_admin)])
 def create_event(event: Event):
     with closing(get_connection()) as connection:
         try:
@@ -90,7 +93,8 @@ def create_event(event: Event):
             **event.model_dump()
         }
 
-@app.put("/api/events/{event_id}")
+@app.put("/api/events/{event_id}",
+         dependencies=[Depends(require_admin)])
 def update_event(event_id: int, event: Event):
     with closing(get_connection()) as connection:
         try:
@@ -135,7 +139,8 @@ def update_event(event_id: int, event: Event):
         }
 
 
-@app.delete("/api/events/{event_id}", status_code=204)
+@app.delete("/api/events/{event_id}", status_code=204,
+            dependencies=[Depends(require_admin)])
 def delete_event(event_id: int):
     with closing(get_connection()) as connection:
         cursor = connection.execute(
@@ -204,8 +209,7 @@ import os
 import secrets
 from datetime import datetime, timedelta, timezone
 
-SECRET_KEY = os.getenv("JWT_SECRET") or secrets.token_hex(32)
-ALGORITHM = "HS256"
+
 ACCESS_TOKEN_EXPIRE_MINUTES = 60
 
 

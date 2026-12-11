@@ -89,3 +89,64 @@ def create_event(event: Event):
             "id": cursor.lastrowid,
             **event.model_dump()
         }
+
+@app.put("/api/events/{event_id}")
+def update_event(event_id: int, event: Event):
+    with closing(get_connection()) as connection:
+        try:
+            cursor = connection.execute(
+                """
+                UPDATE events
+                SET event_code = ?, name = ?,
+                    category = ?, location = ?,
+                    date = ?, price = ?,
+                    available_tickets = ?
+                WHERE id = ?
+                """,
+                (
+                    event.event_code,
+                    event.name,
+                    event.category,
+                    event.location,
+                    event.date,
+                    event.price,
+                    event.available_tickets,
+                    event_id
+                )
+            )
+
+            if cursor.rowcount == 0:
+                raise HTTPException(
+                    status_code=404,
+                    detail="Event not found"
+                )
+
+            connection.commit()
+
+        except sqlite3.IntegrityError:
+            raise HTTPException(
+                status_code=409,
+                detail="Event code already exists"
+            )
+
+        return {
+            "id": event_id,
+            **event.model_dump()
+        }
+
+
+@app.delete("/api/events/{event_id}", status_code=204)
+def delete_event(event_id: int):
+    with closing(get_connection()) as connection:
+        cursor = connection.execute(
+            "DELETE FROM events WHERE id = ?",
+            (event_id,)
+        )
+
+        if cursor.rowcount == 0:
+            raise HTTPException(
+                status_code=404,
+                detail="Event not found"
+            )
+
+        connection.commit()

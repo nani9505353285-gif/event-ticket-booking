@@ -232,3 +232,32 @@ def test_booking_history_privacy():
 
     assert response.status_code == 200
     assert response.json() == []
+
+def test_cannot_delete_booked_event():
+    event_id, headers = prepare_booking()
+
+    booking = client.post(
+        "/api/bookings",
+        json={"event_id": event_id, "quantity": 2},
+        headers=headers
+    )
+
+    assert booking.status_code == 201
+
+    with closing(get_connection()) as connection:
+        connection.execute(
+            "UPDATE users SET role = ? WHERE email = ?",
+            ("admin", "hari@example.com")
+        )
+        connection.commit()
+
+    response = client.delete(
+        f"/api/events/{event_id}",
+        headers=headers
+    )
+
+    assert response.status_code == 409
+
+    events = client.get("/api/events").json()
+    assert len(events) == 1
+    assert events[0]["available_tickets"] == 8

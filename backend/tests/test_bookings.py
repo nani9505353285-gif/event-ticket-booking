@@ -146,3 +146,45 @@ def test_booking_missing_event():
     )
 
     assert response.status_code == 404
+
+def test_booking_history():
+    event_id, headers = prepare_booking()
+
+    booking = client.post(
+        "/api/bookings",
+        json={"event_id": event_id, "quantity": 2},
+        headers=headers
+    )
+
+    assert booking.status_code == 201
+
+    response = client.get(
+        "/api/bookings",
+        headers=headers
+    )
+
+    assert response.status_code == 200
+    bookings = response.json()
+
+    assert len(bookings) == 1
+    assert bookings[0]["event_id"] == event_id
+    assert bookings[0]["quantity"] == 2
+    assert bookings[0]["total_price"] == 1000
+
+
+def test_empty_booking_history():
+    _, headers = prepare_booking()
+
+    response = client.get(
+        "/api/bookings",
+        headers=headers
+    )
+
+    assert response.status_code == 200
+    assert response.json() == []
+
+
+def test_booking_history_without_login():
+    response = client.get("/api/bookings")
+
+    assert response.status_code == 401

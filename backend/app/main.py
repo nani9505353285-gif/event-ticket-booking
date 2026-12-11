@@ -1,16 +1,30 @@
 
 import sqlite3
+import jwt
+
 from uuid import uuid4
-from fastapi import FastAPI, HTTPException
-from pydantic import BaseModel, Field
+from datetime import datetime, timedelta, timezone
 from contextlib import closing
+
+from fastapi import FastAPI, HTTPException, Depends
+from pydantic import BaseModel, Field, EmailStr
+from pwdlib import PasswordHash
+
 from app.database import get_connection, init_db
-from fastapi import Depends
-from app.security import SECRET_KEY, ALGORITHM, require_admin
+from app.security import (
+    SECRET_KEY,
+    ALGORITHM,
+    require_admin,
+    get_current_user
+)
 
 app = FastAPI()
 
 init_db()
+
+password_hasher = PasswordHash.recommended()
+
+ACCESS_TOKEN_EXPIRE_MINUTES = 60
 
 
 class Event(BaseModel):
@@ -22,6 +36,10 @@ class Event(BaseModel):
     category: str = Field(default="General", min_length=1)
     location: str = Field(min_length=1)
     date: str = Field(min_length=1)
+    time: str = Field(
+        default="09:00",
+        pattern=r"^(?:[01][0-9]|2[0-3]):[0-5][0-9]$"
+    )
     price: float = Field(ge=0)
     available_tickets: int = Field(ge=0)
 
@@ -57,8 +75,11 @@ def list_events(
         return [dict(row) for row in rows]
 
 
-@app.post("/api/events", status_code=201,
-          dependencies=[Depends(require_admin)])
+@app.post(
+    "/api/events",
+    status_code=201,
+    dependencies=[Depends(require_admin)]
+)
 def create_event(event: Event):
     with closing(get_connection()) as connection:
         try:
@@ -66,8 +87,8 @@ def create_event(event: Event):
                 """
                 INSERT INTO events
                 (event_code, name, category, location,
-                 date, price, available_tickets)
-                VALUES (?, ?, ?, ?, ?, ?, ?)
+                 date, time, price, available_tickets)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?)
                 """,
                 (
                     event.event_code,
@@ -75,6 +96,7 @@ def create_event(event: Event):
                     event.category,
                     event.location,
                     event.date,
+                    event.time,
                     event.price,
                     event.available_tickets
                 )
@@ -93,8 +115,11 @@ def create_event(event: Event):
             **event.model_dump()
         }
 
-@app.put("/api/events/{event_id}",
-         dependencies=[Depends(require_admin)])
+
+@app.put(
+    "/api/events/{event_id}",
+    dependencies=[Depends(require_admin)]
+)
 def update_event(event_id: int, event: Event):
     with closing(get_connection()) as connection:
         try:
@@ -103,7 +128,7 @@ def update_event(event_id: int, event: Event):
                 UPDATE events
                 SET event_code = ?, name = ?,
                     category = ?, location = ?,
-                    date = ?, price = ?,
+                    date = ?, time = ?, price = ?,
                     available_tickets = ?
                 WHERE id = ?
                 """,
@@ -113,6 +138,7 @@ def update_event(event_id: int, event: Event):
                     event.category,
                     event.location,
                     event.date,
+                    event.time,
                     event.price,
                     event.available_tickets,
                     event_id
@@ -137,7 +163,6 @@ def update_event(event_id: int, event: Event):
             "id": event_id,
             **event.model_dump()
         }
-
 
 
 @app.delete(
@@ -170,16 +195,13 @@ def delete_event(event_id: int):
             )
 
 
-from pydantic import EmailStr
-from pwdlib import PasswordHash
-
-password_hasher = PasswordHash.recommended()
-
-
 class UserRegister(BaseModel):
     name: str = Field(min_length=1)
     email: EmailStr
-    password: str = Field(min_length=8, max_length=128)
+    password: str = Field(
+        min_length=8,
+        max_length=128
+    )
 
 
 @app.post("/api/auth/register", status_code=201)
@@ -218,18 +240,13 @@ def register_user(user: UserRegister):
             "role": "user"
         }
 
-import jwt
-import os
-import secrets
-from datetime import datetime, timedelta, timezone
-
-
-ACCESS_TOKEN_EXPIRE_MINUTES = 60
-
 
 class UserLogin(BaseModel):
     email: EmailStr
-    password: str = Field(min_length=1, max_length=128)
+    password: str = Field(
+        min_length=1,
+        max_length=128
+    )
 
 
 def create_access_token(user_id: int):
@@ -270,8 +287,6 @@ def login_user(user: UserLogin):
         "access_token": access_token,
         "token_type": "bearer"
     }
-
-from app.security import get_current_user
 
 
 class Booking(BaseModel):
@@ -314,7 +329,10 @@ def book_tickets(
             SET available_tickets = available_tickets - ?
             WHERE id = ?
             """,
-            (booking.quantity, booking.event_id)
+            (
+                booking.quantity,
+                booking.event_id
+            )
         )
 
         cursor = connection.execute(
@@ -342,6 +360,7 @@ def book_tickets(
             "message": "Booking successful"
         }
 
+
 @app.get("/api/bookings")
 def get_booking_history(
     user=Depends(get_current_user)
@@ -357,6 +376,7 @@ def get_booking_history(
                 events.category,
                 events.location,
                 events.date,
+                events.time,
                 bookings.quantity,
                 bookings.total_price,
                 bookings.booked_at
@@ -370,10 +390,12 @@ def get_booking_history(
         ).fetchall()
 
         return [dict(booking) for booking in bookings]
-    
+
 
 @app.get("/api/auth/me")
-def get_user_profile(user=Depends(get_current_user)):
+def get_user_profile(
+    user=Depends(get_current_user)
+):
     return {
         "id": user["id"],
         "name": user["name"],

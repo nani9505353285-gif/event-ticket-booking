@@ -2,7 +2,9 @@
 import sqlite3
 from pathlib import Path
 
-DATABASE_NAME = Path(__file__).resolve().parent.parent / "events.db"
+DATABASE_NAME = (
+    Path(__file__).resolve().parent.parent / "events.db"
+)
 
 
 def get_connection():
@@ -23,10 +25,23 @@ def init_db():
             category TEXT NOT NULL,
             location TEXT NOT NULL,
             date TEXT NOT NULL,
+            time TEXT NOT NULL DEFAULT '09:00',
             price REAL NOT NULL,
             available_tickets INTEGER NOT NULL
         )
     """)
+
+    columns = connection.execute(
+        "PRAGMA table_info(events)"
+    ).fetchall()
+
+    column_names = [column["name"] for column in columns]
+
+    if "time" not in column_names:
+        connection.execute("""
+            ALTER TABLE events
+            ADD COLUMN time TEXT NOT NULL DEFAULT '09:00'
+        """)
 
     connection.execute("""
         CREATE TABLE IF NOT EXISTS users (

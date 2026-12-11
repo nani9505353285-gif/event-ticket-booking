@@ -30,10 +30,26 @@ def root():
 
 
 @app.get("/api/events")
-def list_events():
+def list_events(
+    search: str | None = None,
+    category: str | None = None
+):
+    query = "SELECT * FROM events WHERE 1=1"
+    parameters = []
+
+    if search:
+        query += " AND instr(LOWER(name), LOWER(?)) > 0"
+        parameters.append(search)
+
+    if category:
+        query += " AND LOWER(category) = LOWER(?)"
+        parameters.append(category)
+
+    query += " ORDER BY id"
+
     with closing(get_connection()) as connection:
         rows = connection.execute(
-            "SELECT * FROM events ORDER BY id"
+            query, parameters
         ).fetchall()
 
         return [dict(row) for row in rows]

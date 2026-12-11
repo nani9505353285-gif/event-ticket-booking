@@ -1,10 +1,12 @@
 
 from fastapi import FastAPI
 from pydantic import BaseModel
+from contextlib import closing
+from app.database import get_connection, init_db
 
 app = FastAPI()
 
-events = []
+init_db()
 
 
 class Event(BaseModel):
@@ -22,14 +24,35 @@ def root():
 
 @app.get("/api/events")
 def list_events():
-    return events
+    with closing(get_connection()) as connection:
+        rows = connection.execute(
+            "SELECT * FROM events ORDER BY id"
+        ).fetchall()
+
+        return [dict(row) for row in rows]
 
 
 @app.post("/api/events", status_code=201)
 def create_event(event: Event):
-    new_event = event.model_dump()
-    new_event["id"] = len(events) + 1
+    with closing(get_connection()) as connection:
+        cursor = connection.execute(
+            """
+            INSERT INTO events
+            (name, location, date, price, available_tickets)
+            VALUES (?, ?, ?, ?, ?)
+            """,
+            (
+                event.name,
+                event.location,
+                event.date,
+                event.price,
+                event.available_tickets
+            )
+        )
 
-    events.append(new_event)
+        connection.commit()
 
-    return new_event
+        return {
+            "id": cursor.lastrowid,
+            **event.model_dump()
+        }

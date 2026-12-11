@@ -188,3 +188,47 @@ def test_booking_history_without_login():
     response = client.get("/api/bookings")
 
     assert response.status_code == 401
+
+def test_booking_history_privacy():
+    event_id, headers = prepare_booking()
+
+    booking = client.post(
+        "/api/bookings",
+        json={"event_id": event_id, "quantity": 2},
+        headers=headers
+    )
+
+    assert booking.status_code == 201
+
+    registration = client.post(
+        "/api/auth/register",
+        json={
+            "name": "Second User",
+            "email": "second@example.com",
+            "password": "TestPassword456"
+        }
+    )
+
+    assert registration.status_code == 201
+
+    login = client.post(
+        "/api/auth/login",
+        json={
+            "email": "second@example.com",
+            "password": "TestPassword456"
+        }
+    )
+
+    assert login.status_code == 200
+
+    second_token = login.json()["access_token"]
+
+    response = client.get(
+        "/api/bookings",
+        headers={
+            "Authorization": f"Bearer {second_token}"
+        }
+    )
+
+    assert response.status_code == 200
+    assert response.json() == []

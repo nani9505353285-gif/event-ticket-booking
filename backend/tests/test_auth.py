@@ -125,3 +125,155 @@ def test_login_invalid_email():
     )
 
     assert response.status_code == 422
+
+def sample_event():
+    return {
+        "event_code": "EVT501",
+        "name": "Music Concert",
+        "category": "Music",
+        "location": "Hyderabad",
+        "date": "2027-02-20",
+        "price": 500,
+        "available_tickets": 100
+    }
+
+
+def get_user_token():
+    register_sample_user()
+
+    response = client.post(
+        "/api/auth/login",
+        json={
+            "email": "hari@example.com",
+            "password": "TestPassword123"
+        }
+    )
+
+    assert response.status_code == 200
+    return response.json()["access_token"]
+
+
+def test_create_event_without_token():
+    response = client.post(
+        "/api/events",
+        json=sample_event()
+    )
+
+    assert response.status_code == 401
+
+
+def test_create_event_invalid_token():
+    response = client.post(
+        "/api/events",
+        json=sample_event(),
+        headers={
+            "Authorization": "Bearer invalid-token"
+        }
+    )
+
+    assert response.status_code == 401
+
+
+def test_normal_user_cannot_create_event():
+    token = get_user_token()
+
+    response = client.post(
+        "/api/events",
+        json=sample_event(),
+        headers={
+            "Authorization": f"Bearer {token}"
+        }
+    )
+
+    assert response.status_code == 403
+
+
+def test_update_event_without_token():
+    response = client.put(
+        "/api/events/1",
+        json=sample_event()
+    )
+
+    assert response.status_code == 401
+
+
+def test_delete_event_without_token():
+    response = client.delete("/api/events/1")
+
+    assert response.status_code == 401
+
+def sample_event():
+    return {
+        "event_code": "EVT501",
+        "name": "Music Concert",
+        "category": "Music",
+        "location": "Hyderabad",
+        "date": "2027-02-20",
+        "price": 500,
+        "available_tickets": 100
+    }
+
+
+def get_user_token():
+    register_sample_user()
+
+    response = client.post(
+        "/api/auth/login",
+        json={
+            "email": "hari@example.com",
+            "password": "TestPassword123"
+        }
+    )
+
+    assert response.status_code == 200
+    return response.json()["access_token"]
+
+
+def test_create_event_without_token():
+    response = client.post(
+        "/api/events",
+        json=sample_event()
+    )
+
+    assert response.status_code == 401
+
+
+def test_create_event_invalid_token():
+    response = client.post(
+        "/api/events",
+        json=sample_event(),
+        headers={
+            "Authorization": "Bearer invalid-token"
+        }
+    )
+
+    assert response.status_code == 401
+
+
+def test_normal_user_cannot_create_event():
+    token = get_user_token()
+
+    response = client.post(
+        "/api/events",
+        json=sample_event(),
+        headers={
+            "Authorization": f"Bearer {token}"
+        }
+    )
+
+    assert response.status_code == 403
+
+
+def test_update_event_without_token():
+    response = client.put(
+        "/api/events/1",
+        json=sample_event()
+    )
+
+    assert response.status_code == 401
+
+
+def test_delete_event_without_token():
+    response = client.delete("/api/events/1")
+
+    assert response.status_code == 401

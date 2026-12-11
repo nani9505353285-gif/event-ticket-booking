@@ -327,3 +327,32 @@ def book_tickets(
             "total_price": total_price,
             "message": "Booking successful"
         }
+
+@app.get("/api/bookings")
+def get_booking_history(
+    user=Depends(get_current_user)
+):
+    with closing(get_connection()) as connection:
+        bookings = connection.execute(
+            """
+            SELECT
+                bookings.id,
+                bookings.event_id,
+                events.event_code,
+                events.name AS event_name,
+                events.category,
+                events.location,
+                events.date,
+                bookings.quantity,
+                bookings.total_price,
+                bookings.booked_at
+            FROM bookings
+            JOIN events
+                ON bookings.event_id = events.id
+            WHERE bookings.user_id = ?
+            ORDER BY bookings.id DESC
+            """,
+            (user["id"],)
+        ).fetchall()
+
+        return [dict(booking) for booking in bookings]

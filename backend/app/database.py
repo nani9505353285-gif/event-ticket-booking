@@ -17,7 +17,9 @@ def init_db():
     connection.execute("""
         CREATE TABLE IF NOT EXISTS events (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
+            event_code TEXT NOT NULL UNIQUE,
             name TEXT NOT NULL,
+            category TEXT NOT NULL,
             location TEXT NOT NULL,
             date TEXT NOT NULL,
             price REAL NOT NULL,
@@ -27,4 +29,3 @@ def init_db():
 
     connection.commit()
     connection.close()
-

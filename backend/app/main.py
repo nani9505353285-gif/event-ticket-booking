@@ -1,5 +1,7 @@
 
-from fastapi import FastAPI
+import sqlite3
+from uuid import uuid4
+from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel, Field
 from contextlib import closing
 from app.database import get_connection, init_db
@@ -10,7 +12,12 @@ init_db()
 
 
 class Event(BaseModel):
+    event_code: str = Field(
+        default_factory=lambda: uuid4().hex,
+        min_length=1
+    )
     name: str = Field(min_length=1)
+    category: str = Field(default="General", min_length=1)
     location: str = Field(min_length=1)
     date: str = Field(min_length=1)
     price: float = Field(ge=0)
@@ -35,22 +42,32 @@ def list_events():
 @app.post("/api/events", status_code=201)
 def create_event(event: Event):
     with closing(get_connection()) as connection:
-        cursor = connection.execute(
-            """
-            INSERT INTO events
-            (name, location, date, price, available_tickets)
-            VALUES (?, ?, ?, ?, ?)
-            """,
-            (
-                event.name,
-                event.location,
-                event.date,
-                event.price,
-                event.available_tickets
+        try:
+            cursor = connection.execute(
+                """
+                INSERT INTO events
+                (event_code, name, category, location,
+                 date, price, available_tickets)
+                VALUES (?, ?, ?, ?, ?, ?, ?)
+                """,
+                (
+                    event.event_code,
+                    event.name,
+                    event.category,
+                    event.location,
+                    event.date,
+                    event.price,
+                    event.available_tickets
+                )
             )
-        )
 
-        connection.commit()
+            connection.commit()
+
+        except sqlite3.IntegrityError:
+            raise HTTPException(
+                status_code=409,
+                detail="Event code already exists"
+            )
 
         return {
             "id": cursor.lastrowid,

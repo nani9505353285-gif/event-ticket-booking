@@ -256,3 +256,74 @@ def login_user(user: UserLogin):
         "access_token": access_token,
         "token_type": "bearer"
     }
+
+from app.security import get_current_user
+
+
+class Booking(BaseModel):
+    event_id: int = Field(gt=0)
+    quantity: int = Field(gt=0)
+
+
+@app.post("/api/bookings", status_code=201)
+def book_tickets(
+    booking: Booking,
+    user=Depends(get_current_user)
+):
+    with closing(get_connection()) as connection:
+        connection.execute("BEGIN IMMEDIATE")
+
+        event = connection.execute(
+            "SELECT * FROM events WHERE id = ?",
+            (booking.event_id,)
+        ).fetchone()
+
+        if event is None:
+            raise HTTPException(
+                status_code=404,
+                detail="Event not found"
+            )
+
+        if booking.quantity > event["available_tickets"]:
+            raise HTTPException(
+                status_code=400,
+                detail="Not enough tickets available"
+            )
+
+        total_price = round(
+            event["price"] * booking.quantity, 2
+        )
+
+        connection.execute(
+            """
+            UPDATE events
+            SET available_tickets = available_tickets - ?
+            WHERE id = ?
+            """,
+            (booking.quantity, booking.event_id)
+        )
+
+        cursor = connection.execute(
+            """
+            INSERT INTO bookings
+            (user_id, event_id, quantity, total_price)
+            VALUES (?, ?, ?, ?)
+            """,
+            (
+                user["id"],
+                booking.event_id,
+                booking.quantity,
+                total_price
+            )
+        )
+
+        connection.commit()
+
+        return {
+            "id": cursor.lastrowid,
+            "user_id": user["id"],
+            "event_id": booking.event_id,
+            "quantity": booking.quantity,
+            "total_price": total_price,
+            "message": "Booking successful"
+        }

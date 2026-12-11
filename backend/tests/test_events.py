@@ -87,3 +87,38 @@ def test_empty_event_name():
 
     response = client.post("/api/events", json=event)
     assert response.status_code == 422
+
+def test_event_code_and_category():
+    event = {
+        "event_code": "EVT001",
+        "name": "Music Concert",
+        "category": "Music",
+        "location": "Hyderabad",
+        "date": "2027-02-20",
+        "price": 500,
+        "available_tickets": 100
+    }
+
+    response = client.post("/api/events", json=event)
+
+    assert response.status_code == 201
+    assert response.json()["event_code"] == "EVT001"
+    assert response.json()["category"] == "Music"
+
+
+def test_duplicate_event_code():
+    event = {
+        "event_code": "EVT002",
+        "name": "Cricket Match",
+        "category": "Sports",
+        "location": "Hyderabad",
+        "date": "2027-02-25",
+        "price": 1000,
+        "available_tickets": 200
+    }
+
+    first = client.post("/api/events", json=event)
+    assert first.status_code == 201
+
+    second = client.post("/api/events", json=event)
+    assert second.status_code == 409

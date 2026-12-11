@@ -84,6 +84,7 @@ function MyBookings({ token, onClose }) {
             <p>Category: {booking.category}</p>
             <p>Location: {booking.location}</p>
             <p>Event date: {booking.date}</p>
+<p>Event time: {booking.time}</p>
             <p>Tickets booked: {booking.quantity}</p>
             <p>Booked on: {booking.booked_at} UTC</p>
 

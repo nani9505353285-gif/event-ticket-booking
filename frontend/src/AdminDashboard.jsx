@@ -7,6 +7,7 @@ const emptyForm = {
   category: '',
   location: '',
   date: '',
+  time: '09:00',
   price: '',
   available_tickets: ''
 }
@@ -40,6 +41,7 @@ function AdminDashboard({
       category: event.category,
       location: event.location,
       date: event.date,
+      time: event.time || '09:00',
       price: event.price,
       available_tickets: event.available_tickets
     })
@@ -137,6 +139,7 @@ function AdminDashboard({
           category: form.category.trim(),
           location: form.location.trim(),
           date: form.date,
+          time: form.time,
           price: Number(form.price),
           available_tickets: Number(form.available_tickets)
         })
@@ -199,7 +202,7 @@ function AdminDashboard({
                 <input
                   id="event_code"
                   name="event_code"
-                  placeholder="EVT003"
+                  placeholder="EVT004"
                   value={form.event_code}
                   onChange={handleChange}
                   required
@@ -254,6 +257,20 @@ function AdminDashboard({
                   name="date"
                   type="date"
                   value={form.date}
+                  onChange={handleChange}
+                  required
+                />
+              </div>
+
+              <div>
+                <label htmlFor="time">
+                  Event Time
+                </label>
+                <input
+                  id="time"
+                  name="time"
+                  type="time"
+                  value={form.time}
                   onChange={handleChange}
                   required
                 />
@@ -344,6 +361,7 @@ function AdminDashboard({
               <p>Event code: {event.event_code}</p>
               <p>Location: {event.location}</p>
               <p>Date: {event.date}</p>
+              <p>Time: {event.time}</p>
               <p>Price: ₹{event.price}</p>
               <p>Available tickets: {event.available_tickets}</p>
 

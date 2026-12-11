@@ -75,6 +75,7 @@ function Booking({ event, token, onClose, onBooked }) {
         <h3>{event.name}</h3>
         <p>Location: {event.location}</p>
         <p>Date: {event.date}</p>
+<p>Time: {event.time}</p>
         <p>Price per ticket: ₹{event.price}</p>
         <p>Available: {event.available_tickets}</p>
 

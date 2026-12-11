@@ -221,6 +221,7 @@ function App() {
                 <p>Event code: {event.event_code}</p>
                 <p>Location: {event.location}</p>
                 <p>Date: {event.date}</p>
+<p>Time: {event.time}</p>
 
                 <h3>₹{event.price}</h3>
 

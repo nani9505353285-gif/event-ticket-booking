@@ -460,16 +460,8 @@ AI conversation records are provided in the
 
 ## Design Decisions and Limitations
 
-- SQLite was selected for simple local persistence.
-- FastAPI was selected for API validation and
-  interactive documentation.
-- React and Vite were selected for the frontend.
-- Event browsing and search are currently public.
-  Booking and administrative operations are protected.
-- The application is designed for local execution.
-- Payment processing is outside the current scope.
-- Production deployment and scaling are future
-  improvements.
+- Event browsing, search and booking require authentication.
+- Administrative operations require administrator access.
 
 ## Future Improvements
 

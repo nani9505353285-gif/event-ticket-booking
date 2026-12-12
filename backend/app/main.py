@@ -301,8 +301,9 @@ def login_user(user: UserLogin):
 
 
 class Booking(BaseModel):
-    event_id: int = Field(gt=0)
-    quantity: int = Field(gt=0)
+    event_id: int = Field(gt=0, strict=True)
+    quantity: int = Field(gt=0, strict=True)
+
 
 
 @app.post("/api/bookings", status_code=201)

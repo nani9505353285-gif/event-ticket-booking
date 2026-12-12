@@ -397,3 +397,95 @@ def test_upcoming_events_include_future_events():
     ]
 
     assert event_id in event_ids
+
+def test_admin_can_view_past_and_future_events():
+    from datetime import datetime, timedelta, timezone
+
+    ist = timezone(timedelta(hours=5, minutes=30))
+
+    yesterday = (
+        datetime.now(ist) - timedelta(days=1)
+    ).date().isoformat()
+
+    tomorrow = (
+        datetime.now(ist) + timedelta(days=1)
+    ).date().isoformat()
+
+    past_id = create_event_for_upcoming_test(
+        "EVT811",
+        yesterday,
+        "18:00"
+    )
+
+    future_id = create_event_for_upcoming_test(
+        "EVT812",
+        tomorrow,
+        "18:00"
+    )
+
+    response = client.get("/api/admin/events")
+
+    assert response.status_code == 200
+
+    event_ids = [
+        event["id"] for event in response.json()
+    ]
+
+    assert past_id in event_ids
+    assert future_id in event_ids
+
+
+def test_admin_event_listing_empty():
+    response = client.get("/api/admin/events")
+
+    assert response.status_code == 200
+    assert response.json() == []
+
+
+def test_admin_event_listing_requires_login():
+    from app.security import get_current_user
+
+    original_override = app.dependency_overrides.pop(
+        get_current_user, None
+    )
+
+    try:
+        response = client.get("/api/admin/events")
+
+        assert response.status_code == 401
+
+    finally:
+        if original_override is not None:
+            app.dependency_overrides[
+                get_current_user
+            ] = original_override
+
+
+def test_normal_user_cannot_view_admin_events():
+    from app.security import get_current_user
+
+    original_override = app.dependency_overrides.get(
+        get_current_user
+    )
+
+    app.dependency_overrides[get_current_user] = lambda: {
+        "id": 1,
+        "name": "Normal Customer",
+        "email": "customer@example.com",
+        "role": "user"
+    }
+
+    try:
+        response = client.get("/api/admin/events")
+
+        assert response.status_code == 403
+
+    finally:
+        if original_override is not None:
+            app.dependency_overrides[
+                get_current_user
+            ] = original_override
+        else:
+            app.dependency_overrides.pop(
+                get_current_user, None
+            )

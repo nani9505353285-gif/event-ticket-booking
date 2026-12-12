@@ -56,8 +56,17 @@ def list_events(
     search: str | None = None,
     category: str | None = None
 ):
-    query = "SELECT * FROM events WHERE 1=1"
-    parameters = []
+    
+    current_time = datetime.now(IST).strftime(
+        "%Y-%m-%d %H:%M"
+    )
+
+    query = """
+        SELECT * FROM events
+        WHERE datetime(date || ' ' || time) > datetime(?)
+    """
+
+    parameters = [current_time]
 
     if search:
         query += " AND instr(LOWER(name), LOWER(?)) > 0"

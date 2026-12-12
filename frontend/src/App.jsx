@@ -1,4 +1,3 @@
-
 import { useEffect, useState } from 'react'
 import Auth from './Auth'
 import Booking from './Booking'
@@ -30,7 +29,7 @@ function App() {
   const [adminEvents, setAdminEvents] = useState([])
   const [adminError, setAdminError] = useState('')
   const [adminLoading, setAdminLoading] = useState(false)
-  const [loading, setLoading] = useState(true)
+  const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
   const [filters, setFilters] = useState({...emptyFilters})
   const [appliedFilters, setAppliedFilters] = useState({...emptyFilters})
@@ -59,6 +58,11 @@ function App() {
 
       setUser(data)
       setToken(accessToken)
+      setAuthMode('')
+      setPage('events')
+      setFilters({...emptyFilters})
+      setAppliedFilters({...emptyFilters})
+      await loadEvents(emptyFilters, accessToken)
 
     } catch (err) {
       setAuthError(err.message)
@@ -76,7 +80,11 @@ function App() {
     setAdminLoading(false)
     setPage('events')
     setAuthError('')
-    clearFilters()
+    setFilters({...emptyFilters})
+    setAppliedFilters({...emptyFilters})
+    setEvents([])
+    setError('')
+    setLoading(false)
   }
 
   function handleBookNow(event) {
@@ -95,7 +103,8 @@ function App() {
     setSelectedEvent(event)
   }
 
-  async function loadEvents(searchFilters = emptyFilters) {
+  async function loadEvents(searchFilters = emptyFilters, accessToken = token) {
+    if (!accessToken) return
     setLoading(true)
     setError('')
 
@@ -112,7 +121,9 @@ function App() {
         ? `/api/events/search?${params.toString()}`
         : '/api/events'
 
-      const response = await fetch(endpoint)
+      const response = await fetch(endpoint, {
+        headers: { Authorization: `Bearer ${accessToken}` }
+      })
       const data = await response.json()
 
       if (!response.ok) {
@@ -217,10 +228,6 @@ function App() {
   }
 
   useEffect(() => {
-    loadEvents()
-  }, [])
-
-  useEffect(() => {
     const timer = setInterval(() => {
       setCurrentTime(Date.now())
     }, 1000)
@@ -279,7 +286,18 @@ function App() {
         <p className="error">{authError}</p>
       )}
 
-      {page === 'admin' && user?.role === 'admin' ? (
+      {!token || !user ? (
+        <main>
+          <section className="mx-auto max-w-3xl py-20 text-center">
+            <h2>Discover Amazing Events</h2>
+            <p className="mb-6">Log in or create an account to explore events.</p>
+            <div className="flex flex-wrap justify-center gap-4">
+              <button onClick={() => setAuthMode('login')}>Login</button>
+              <button onClick={() => setAuthMode('register')}>Create Account</button>
+            </div>
+          </section>
+        </main>
+      ) : page === 'admin' && user?.role === 'admin' ? (
         <>
           {adminLoading && (
             <p>Loading administrator events...</p>
@@ -505,7 +523,7 @@ function App() {
         />
       )}
 
-      {selectedEvent && (
+      {selectedEvent && token && (
         <Booking
           event={selectedEvent}
           token={token}

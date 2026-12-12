@@ -229,7 +229,7 @@ function App() {
   }, [])
 
   return (
-    <div className="app">
+    <div className="app min-h-screen bg-slate-50 text-slate-800">
       <header>
         <h1>EventHub</h1>
 
@@ -456,7 +456,7 @@ function App() {
             <p>No matching events found.</p>
           )}
 
-          <div className="event-grid">
+          <div className="event-grid grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
             {events.map(event => (
               <div className="event-card" key={event.id}>
                 <span className="category">

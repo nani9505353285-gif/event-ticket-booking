@@ -527,3 +527,79 @@ def search_events(
         ).fetchall()
 
         return [dict(row) for row in rows]
+
+# Required booking API endpoints
+
+class EventBookingRequest(BaseModel):
+    tickets: int = Field(gt=0, strict=True)
+
+
+@app.post("/api/events/{event_id}/book", status_code=201)
+def book_event(
+    event_id: int,
+    request: EventBookingRequest,
+    user=Depends(get_current_user)
+):
+    if event_id <= 0:
+        raise HTTPException(
+            status_code=404,
+            detail="Event not found"
+        )
+
+    booking = Booking(
+        event_id=event_id,
+        quantity=request.tickets
+    )
+
+    return book_tickets(booking, user)
+
+
+@app.get("/api/bookings/me")
+def my_bookings(user=Depends(get_current_user)):
+    return get_booking_history(user)
+
+
+# Administrator add seats functionality
+
+class AddSeatsRequest(BaseModel):
+    seats: int = Field(gt=0, strict=True)
+
+
+@app.post(
+    "/api/events/{event_id}/add-seats",
+    dependencies=[Depends(require_admin)]
+)
+def add_event_seats(
+    event_id: int,
+    request: AddSeatsRequest
+):
+    with closing(get_connection()) as connection:
+        connection.execute("BEGIN IMMEDIATE")
+
+        cursor = connection.execute(
+            """
+            UPDATE events
+            SET available_tickets = available_tickets + ?
+            WHERE id = ?
+            """,
+            (request.seats, event_id)
+        )
+
+        if cursor.rowcount == 0:
+            raise HTTPException(
+                status_code=404,
+                detail="Event not found"
+            )
+
+        event = connection.execute(
+            "SELECT * FROM events WHERE id = ?",
+            (event_id,)
+        ).fetchone()
+
+        connection.commit()
+
+        return {
+            **dict(event),
+            "seats_added": request.seats,
+            "message": "Seats added successfully"
+        }

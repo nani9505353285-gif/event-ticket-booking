@@ -540,3 +540,66 @@ button:disabled {
     width: 100%;
   }
 }
+
+/* Add seats and booking cancellation */
+
+.add-seats-form {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 16px 0;
+  padding: 12px;
+  background: #f1f5f9;
+  border-radius: 8px;
+}
+
+.add-seats-form input {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 10px;
+  border: 1px solid #cbd5e1;
+  border-radius: 6px;
+}
+
+.add-seats-form button {
+  background: #15803d;
+  color: white;
+}
+
+.add-seats-form button:hover {
+  background: #166534;
+}
+
+.cancelled {
+  display: inline-block;
+  padding: 6px 12px;
+  border-radius: 20px;
+  background: #fee2e2;
+  color: #b91c1c;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.cancel-booking-button {
+  background: #dc2626;
+  color: white;
+  border: none;
+  padding: 12px 18px;
+  border-radius: 8px;
+  margin-top: 12px;
+  cursor: pointer;
+}
+
+.cancel-booking-button:hover {
+  background: #b91c1c;
+}
+
+.cancelled-message {
+  color: #b91c1c;
+  font-size: 14px;
+}
+
+button:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}

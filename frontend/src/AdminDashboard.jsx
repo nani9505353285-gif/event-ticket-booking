@@ -17,11 +17,12 @@ function AdminDashboard({
   events = [],
   onEventsChanged
 }) {
-  const [form, setForm] = useState({ ...emptyForm })
+  const [form, setForm] = useState({...emptyForm})
   const [editingId, setEditingId] = useState(null)
   const [error, setError] = useState('')
   const [success, setSuccess] = useState('')
   const [loading, setLoading] = useState(false)
+  const [seatAmounts, setSeatAmounts] = useState({})
 
   function handleChange(e) {
     const { name, value } = e.target
@@ -57,65 +58,16 @@ function AdminDashboard({
 
   function cancelEdit() {
     setEditingId(null)
-    setForm({ ...emptyForm })
+    setForm({...emptyForm})
     setError('')
     setSuccess('')
-  }
-
-  async function handleDelete(event) {
-    const confirmed = window.confirm(
-      `Are you sure you want to delete "${event.name}"?`
-    )
-
-    if (!confirmed) return
-
-    setError('')
-    setSuccess('')
-    setLoading(true)
-
-    try {
-      const response = await fetch(
-        `/api/events/${event.id}`,
-        {
-          method: 'DELETE',
-          headers: {
-            Authorization: `Bearer ${token}`
-          }
-        }
-      )
-
-      if (!response.ok) {
-        const data = await response.json()
-
-        throw new Error(
-          typeof data.detail === 'string'
-            ? data.detail
-            : 'Unable to delete event.'
-        )
-      }
-
-      if (editingId === event.id) {
-        setEditingId(null)
-        setForm({ ...emptyForm })
-      }
-
-      setSuccess('Event deleted successfully!')
-      await onEventsChanged()
-
-    } catch (err) {
-      setError(err.message)
-    } finally {
-      setLoading(false)
-
-      window.scrollTo({
-        top: 0,
-        behavior: 'smooth'
-      })
-    }
   }
 
   async function handleSubmit(e) {
     e.preventDefault()
+
+    if (loading) return
+
     setError('')
     setSuccess('')
     setLoading(true)
@@ -161,14 +113,143 @@ function AdminDashboard({
           : 'Event added successfully!'
       )
 
-      setForm({ ...emptyForm })
+      setForm({...emptyForm})
       setEditingId(null)
+
       await onEventsChanged()
 
     } catch (err) {
       setError(err.message)
+
     } finally {
       setLoading(false)
+    }
+  }
+
+  async function handleDelete(event) {
+    if (loading) return
+
+    if (!window.confirm(`Delete "${event.name}"?`)) {
+      return
+    }
+
+    setError('')
+    setSuccess('')
+    setLoading(true)
+
+    try {
+      const response = await fetch(
+        `/api/events/${event.id}`,
+        {
+          method: 'DELETE',
+          headers: {
+            Authorization: `Bearer ${token}`
+          }
+        }
+      )
+
+      if (!response.ok) {
+        const data = await response.json()
+
+        throw new Error(
+          typeof data.detail === 'string'
+            ? data.detail
+            : 'Unable to delete event.'
+        )
+      }
+
+      if (editingId === event.id) {
+        setEditingId(null)
+        setForm({...emptyForm})
+      }
+
+      setSuccess('Event deleted successfully!')
+
+      await onEventsChanged()
+
+    } catch (err) {
+      setError(err.message)
+
+    } finally {
+      setLoading(false)
+
+      window.scrollTo({
+        top: 0,
+        behavior: 'smooth'
+      })
+    }
+  }
+
+  async function handleAddSeats(event) {
+    if (loading) return
+
+    setError('')
+    setSuccess('')
+
+    const seats = Number(seatAmounts[event.id])
+
+    if (!Number.isInteger(seats) || seats < 1) {
+      setError('Enter a positive whole number of seats.')
+
+      window.scrollTo({
+        top: 0,
+        behavior: 'smooth'
+      })
+
+      return
+    }
+
+    setLoading(true)
+
+    try {
+      const response = await fetch(
+        `/api/events/${event.id}/add-seats`,
+        {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${token}`
+          },
+          body: JSON.stringify({ seats })
+        }
+      )
+
+      const data = await response.json()
+
+      if (!response.ok) {
+        throw new Error(
+          typeof data.detail === 'string'
+            ? data.detail
+            : 'Unable to add seats.'
+        )
+      }
+
+      setSeatAmounts(previous => ({
+        ...previous,
+        [event.id]: ''
+      }))
+
+      if (editingId === event.id) {
+        setForm(previous => ({
+          ...previous,
+          available_tickets: data.available_tickets
+        }))
+      }
+
+      setSuccess(`${seats} seats added successfully!`)
+
+      await onEventsChanged()
+
+    } catch (err) {
+      setError(err.message)
+
+    } finally {
+      setLoading(false)
+
+      window.scrollTo({
+        top: 0,
+        behavior: 'smooth'
+      })
     }
   }
 
@@ -176,6 +257,9 @@ function AdminDashboard({
     <main className="admin-dashboard">
       <h2>Admin Dashboard</h2>
       <p>Create and manage your events.</p>
+
+      {error && <p className="error">{error}</p>}
+      {success && <p className="success">{success}</p>}
 
       <div className="admin-form-card">
         <h3>
@@ -187,22 +271,15 @@ function AdminDashboard({
         <form onSubmit={handleSubmit}>
           <fieldset
             disabled={loading}
-            style={{
-              border: 0,
-              padding: 0,
-              margin: 0
-            }}
+            style={{border: 0, padding: 0, margin: 0}}
           >
             <div className="admin-form-grid">
 
               <div>
-                <label htmlFor="event_code">
-                  Event Code
-                </label>
+                <label htmlFor="event_code">Event Code</label>
                 <input
                   id="event_code"
                   name="event_code"
-                  placeholder="EVT004"
                   value={form.event_code}
                   onChange={handleChange}
                   required
@@ -210,9 +287,7 @@ function AdminDashboard({
               </div>
 
               <div>
-                <label htmlFor="name">
-                  Event Name
-                </label>
+                <label htmlFor="name">Event Name</label>
                 <input
                   id="name"
                   name="name"
@@ -223,9 +298,7 @@ function AdminDashboard({
               </div>
 
               <div>
-                <label htmlFor="category">
-                  Category
-                </label>
+                <label htmlFor="category">Category</label>
                 <input
                   id="category"
                   name="category"
@@ -236,9 +309,7 @@ function AdminDashboard({
               </div>
 
               <div>
-                <label htmlFor="location">
-                  Location
-                </label>
+                <label htmlFor="location">Location</label>
                 <input
                   id="location"
                   name="location"
@@ -249,9 +320,7 @@ function AdminDashboard({
               </div>
 
               <div>
-                <label htmlFor="date">
-                  Event Date
-                </label>
+                <label htmlFor="date">Event Date</label>
                 <input
                   id="date"
                   name="date"
@@ -263,9 +332,7 @@ function AdminDashboard({
               </div>
 
               <div>
-                <label htmlFor="time">
-                  Event Time
-                </label>
+                <label htmlFor="time">Event Time</label>
                 <input
                   id="time"
                   name="time"
@@ -277,9 +344,7 @@ function AdminDashboard({
               </div>
 
               <div>
-                <label htmlFor="price">
-                  Ticket Price (₹)
-                </label>
+                <label htmlFor="price">Ticket Price (₹)</label>
                 <input
                   id="price"
                   name="price"
@@ -310,14 +375,6 @@ function AdminDashboard({
 
             </div>
 
-            {error && (
-              <p className="error">{error}</p>
-            )}
-
-            {success && (
-              <p className="success">{success}</p>
-            )}
-
             <div className="admin-actions">
               <button type="submit" disabled={loading}>
                 {loading
@@ -337,7 +394,6 @@ function AdminDashboard({
                 </button>
               )}
             </div>
-
           </fieldset>
         </form>
       </div>
@@ -357,13 +413,39 @@ function AdminDashboard({
               </span>
 
               <h3>{event.name}</h3>
-
               <p>Event code: {event.event_code}</p>
               <p>Location: {event.location}</p>
               <p>Date: {event.date}</p>
               <p>Time: {event.time}</p>
               <p>Price: ₹{event.price}</p>
-              <p>Available tickets: {event.available_tickets}</p>
+              <p>
+                Available tickets: {event.available_tickets}
+              </p>
+
+              <div className="add-seats-form">
+                <input
+                  type="number"
+                  min="1"
+                  step="1"
+                  aria-label={`Seats to add for ${event.name}`}
+                  placeholder="Number of seats"
+                  value={seatAmounts[event.id] ?? ''}
+                  disabled={loading}
+                  onChange={e =>
+                    setSeatAmounts(previous => ({
+                      ...previous,
+                      [event.id]: e.target.value
+                    }))
+                  }
+                />
+
+                <button
+                  disabled={loading}
+                  onClick={() => handleAddSeats(event)}
+                >
+                  Add Seats
+                </button>
+              </div>
 
               <button
                 disabled={loading}

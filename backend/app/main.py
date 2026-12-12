@@ -26,6 +26,8 @@ password_hasher = PasswordHash.recommended()
 
 ACCESS_TOKEN_EXPIRE_MINUTES = 60
 
+IST = timezone(timedelta(hours=5, minutes=30))
+
 
 class Event(BaseModel):
     event_code: str = Field(
@@ -307,11 +309,31 @@ def book_tickets(
             (booking.event_id,)
         ).fetchone()
 
+        
         if event is None:
             raise HTTPException(
                 status_code=404,
                 detail="Event not found"
             )
+
+        try:
+            event_start = datetime.strptime(
+                f"{event['date']} {event['time']}",
+                "%Y-%m-%d %H:%M"
+            ).replace(tzinfo=IST)
+
+        except ValueError:
+            raise HTTPException(
+                status_code=400,
+                detail="Invalid event date or time"
+            )
+
+        if event_start <= datetime.now(IST):
+            raise HTTPException(
+                status_code=400,
+                detail="Cannot book an event that has already started"
+            )
+
 
         if booking.quantity > event["available_tickets"]:
             raise HTTPException(

@@ -2,16 +2,38 @@
 import { useEffect, useState } from 'react'
 import Auth from './Auth'
 import Booking from './Booking'
-import MyBookings from './MyBookings'
+import MyBookings from './MyBookings.jsx'
 import AdminDashboard from './AdminDashboard'
 import './App.css'
 
+const emptyFilters = {
+  name: '',
+  venue: '',
+  category: '',
+  start_date: '',
+  end_date: '',
+  min_price: '',
+  max_price: ''
+}
+
+function hasEventStarted(event, now = Date.now()) {
+  const eventStart = new Date(
+    `${event.date}T${event.time}:00+05:30`
+  ).getTime()
+
+  return !Number.isFinite(eventStart) || eventStart <= now
+}
+
 function App() {
   const [events, setEvents] = useState([])
+  const [currentTime, setCurrentTime] = useState(Date.now)
+  const [adminEvents, setAdminEvents] = useState([])
+  const [adminError, setAdminError] = useState('')
+  const [adminLoading, setAdminLoading] = useState(false)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
-  const [search, setSearch] = useState('')
-  const [category, setCategory] = useState('')
+  const [filters, setFilters] = useState({...emptyFilters})
+  const [appliedFilters, setAppliedFilters] = useState({...emptyFilters})
   const [authMode, setAuthMode] = useState('')
   const [token, setToken] = useState('')
   const [user, setUser] = useState(null)
@@ -37,6 +59,7 @@ function App() {
 
       setUser(data)
       setToken(accessToken)
+
     } catch (err) {
       setAuthError(err.message)
       setUser(null)
@@ -48,11 +71,22 @@ function App() {
     setToken('')
     setUser(null)
     setSelectedEvent(null)
+    setAdminEvents([])
+    setAdminError('')
+    setAdminLoading(false)
     setPage('events')
     setAuthError('')
+    clearFilters()
   }
 
   function handleBookNow(event) {
+    if (
+      hasEventStarted(event) ||
+      event.available_tickets === 0
+    ) {
+      return
+    }
+
     if (!token) {
       setAuthMode('login')
       return
@@ -61,44 +95,138 @@ function App() {
     setSelectedEvent(event)
   }
 
-  async function loadEvents() {
+  async function loadEvents(searchFilters = emptyFilters) {
     setLoading(true)
     setError('')
 
     try {
-      const response = await fetch('/api/events')
+      const params = new URLSearchParams()
+
+      Object.entries(searchFilters).forEach(([key, value]) => {
+        if (String(value).trim() !== '') {
+          params.set(key, String(value).trim())
+        }
+      })
+
+      const endpoint = params.toString()
+        ? `/api/events/search?${params.toString()}`
+        : '/api/events'
+
+      const response = await fetch(endpoint)
+      const data = await response.json()
 
       if (!response.ok) {
-        throw new Error('Unable to load events')
+        throw new Error(
+          typeof data.detail === 'string'
+            ? data.detail
+            : 'Unable to load events.'
+        )
       }
 
-      const data = await response.json()
       setEvents(data)
-    } catch {
-      setError('Unable to load events. Please check the backend.')
+
+    } catch (err) {
+      setError(err.message)
+      setEvents([])
+
     } finally {
       setLoading(false)
     }
+  }
+
+  function handleFilterChange(e) {
+    const { name, value } = e.target
+
+    setFilters(previous => ({
+      ...previous,
+      [name]: value
+    }))
+  }
+
+  async function handleSearch(e) {
+    e.preventDefault()
+    setError('')
+
+    if (
+      filters.start_date &&
+      filters.end_date &&
+      filters.start_date > filters.end_date
+    ) {
+      setError('Start date cannot be after end date.')
+      return
+    }
+
+    if (
+      filters.min_price !== '' &&
+      filters.max_price !== '' &&
+      Number(filters.min_price) > Number(filters.max_price)
+    ) {
+      setError('Minimum price cannot exceed maximum price.')
+      return
+    }
+
+    setAppliedFilters({...filters})
+    await loadEvents(filters)
+  }
+
+  function clearFilters() {
+    setFilters({...emptyFilters})
+    setAppliedFilters({...emptyFilters})
+    loadEvents(emptyFilters)
+  }
+
+  async function loadAdminEvents(accessToken) {
+    setAdminLoading(true)
+    setAdminError('')
+
+    try {
+      const response = await fetch('/api/admin/events', {
+        headers: {
+          Authorization: `Bearer ${accessToken}`
+        }
+      })
+
+      if (!response.ok) {
+        throw new Error(
+          'Unable to load administrator events.'
+        )
+      }
+
+      const data = await response.json()
+      setAdminEvents(data)
+
+    } catch (err) {
+      setAdminEvents([])
+      setAdminError(err.message)
+
+    } finally {
+      setAdminLoading(false)
+    }
+  }
+
+  async function handleAdminDashboard() {
+    setPage('admin')
+    await loadAdminEvents(token)
+  }
+
+  async function handleEventsChanged() {
+    await Promise.all([
+      loadEvents(appliedFilters),
+      loadAdminEvents(token)
+    ])
   }
 
   useEffect(() => {
     loadEvents()
   }, [])
 
-  const categories = [
-    ...new Set(events.map(event => event.category))
-  ]
+  useEffect(() => {
+    const timer = setInterval(() => {
+      setCurrentTime(Date.now())
+    }, 1000)
 
-  const filteredEvents = events.filter(event => {
-    const matchesSearch = event.name
-      .toLowerCase()
-      .includes(search.toLowerCase().trim())
-
-    const matchesCategory =
-      category === '' || event.category === category
-
-    return matchesSearch && matchesCategory
-  })
+    return () => clearInterval(timer)
+  }, [])
 
   return (
     <div className="app">
@@ -112,7 +240,10 @@ function App() {
                 Hi, {user.name}
               </span>
 
-              <button onClick={() => setPage('events')}>
+              <button onClick={() => {
+                setPage('events')
+                loadEvents(appliedFilters)
+              }}>
                 Events
               </button>
 
@@ -121,7 +252,7 @@ function App() {
               </button>
 
               {user.role === 'admin' && (
-                <button onClick={() => setPage('admin')}>
+                <button onClick={handleAdminDashboard}>
                   Admin Dashboard
                 </button>
               )}
@@ -149,68 +280,184 @@ function App() {
       )}
 
       {page === 'admin' && user?.role === 'admin' ? (
-        <AdminDashboard
-          token={token}
-          events={events}
-          onEventsChanged={loadEvents}
-        />
+        <>
+          {adminLoading && (
+            <p>Loading administrator events...</p>
+          )}
+
+          {adminError && (
+            <p className="error">{adminError}</p>
+          )}
+
+          <AdminDashboard
+            token={token}
+            events={adminEvents}
+            onEventsChanged={handleEventsChanged}
+          />
+        </>
       ) : page === 'bookings' && token ? (
         <MyBookings
           token={token}
-          onClose={() => setPage('events')}
+          onClose={() => {
+            setPage('events')
+            loadEvents(appliedFilters)
+          }}
         />
       ) : (
         <main>
           <h2>Discover Amazing Events</h2>
 
           <p>
-            Find your favourite events and book
-            your tickets easily.
+            Find your favourite events and book your
+            tickets easily.
           </p>
 
-          <div className="filters">
-            <input
-              type="text"
-              placeholder="Search events..."
-              aria-label="Search events"
-              value={search}
-              onChange={e => setSearch(e.target.value)}
-            />
+          <form
+            className="advanced-search"
+            onSubmit={handleSearch}
+          >
+            <h2>Advanced Search</h2>
 
-            <select
-              aria-label="Event category"
-              value={category}
-              onChange={e => setCategory(e.target.value)}
-            >
-              <option value="">All Categories</option>
+            <div className="search-grid">
 
-              {categories.map(item => (
-                <option key={item} value={item}>
-                  {item}
-                </option>
-              ))}
-            </select>
+              <div className="search-field">
+                <label htmlFor="search-name">
+                  Event Name
+                </label>
+                <input
+                  id="search-name"
+                  name="name"
+                  type="text"
+                  placeholder="Search events..."
+                  value={filters.name}
+                  onChange={handleFilterChange}
+                />
+              </div>
 
-            <button onClick={() => {
-              setSearch('')
-              setCategory('')
-            }}>
-              Clear Filters
-            </button>
-          </div>
+              <div className="search-field">
+                <label htmlFor="search-venue">
+                  Venue / Location
+                </label>
+                <input
+                  id="search-venue"
+                  name="venue"
+                  type="text"
+                  placeholder="Enter city or venue"
+                  value={filters.venue}
+                  onChange={handleFilterChange}
+                />
+              </div>
+
+              <div className="search-field">
+                <label htmlFor="search-category">
+                  Category
+                </label>
+                <input
+                  id="search-category"
+                  name="category"
+                  type="text"
+                  placeholder="Music, Technology..."
+                  value={filters.category}
+                  onChange={handleFilterChange}
+                />
+              </div>
+
+              <div className="search-field">
+                <label htmlFor="start-date">
+                  From Date
+                </label>
+                <input
+                  id="start-date"
+                  name="start_date"
+                  type="date"
+                  value={filters.start_date}
+                  onChange={handleFilterChange}
+                />
+              </div>
+
+              <div className="search-field">
+                <label htmlFor="end-date">
+                  To Date
+                </label>
+                <input
+                  id="end-date"
+                  name="end_date"
+                  type="date"
+                  value={filters.end_date}
+                  onChange={handleFilterChange}
+                />
+              </div>
+
+              <div className="search-field">
+                <label htmlFor="min-price">
+                  Minimum Price (₹)
+                </label>
+                <input
+                  id="min-price"
+                  name="min_price"
+                  type="number"
+                  min="0"
+                  step="0.01"
+                  placeholder="0"
+                  value={filters.min_price}
+                  onChange={handleFilterChange}
+                />
+              </div>
+
+              <div className="search-field">
+                <label htmlFor="max-price">
+                  Maximum Price (₹)
+                </label>
+                <input
+                  id="max-price"
+                  name="max_price"
+                  type="number"
+                  min="0"
+                  step="0.01"
+                  placeholder="1000"
+                  value={filters.max_price}
+                  onChange={handleFilterChange}
+                />
+              </div>
+
+            </div>
+
+            <div className="search-actions">
+              <button type="submit" disabled={loading}>
+                {loading ? 'Loading...' : 'Search Events'}
+              </button>
+
+              <button
+                type="button"
+                className="clear-search-button"
+                onClick={clearFilters}
+                disabled={loading}
+              >
+                Clear Filters
+              </button>
+            </div>
+          </form>
 
           <h2>Upcoming Events</h2>
 
           {loading && <p>Loading events...</p>}
 
-          {error && <p className="error">{error}</p>}
+          {error && (
+            <p className="error">{error}</p>
+          )}
 
-          {!loading && !error && filteredEvents.length === 0 && (
+          {!loading && !error && (
+            <p className="results-count">
+              {events.length} event(s) found
+            </p>
+          )}
+
+          {!loading && !error && events.length === 0 && (
             <p>No matching events found.</p>
           )}
 
           <div className="event-grid">
-            {filteredEvents.map(event => (
+            {events.map(event => (
               <div className="event-card" key={event.id}>
                 <span className="category">
                   {event.category}
@@ -221,7 +468,7 @@ function App() {
                 <p>Event code: {event.event_code}</p>
                 <p>Location: {event.location}</p>
                 <p>Date: {event.date}</p>
-<p>Time: {event.time}</p>
+                <p>Time: {event.time}</p>
 
                 <h3>₹{event.price}</h3>
 
@@ -230,12 +477,18 @@ function App() {
                 </p>
 
                 <button
-                  disabled={loading || event.available_tickets === 0}
+                  disabled={
+                    loading ||
+                    hasEventStarted(event, currentTime) ||
+                    event.available_tickets === 0
+                  }
                   onClick={() => handleBookNow(event)}
                 >
-                  {event.available_tickets === 0
-                    ? 'Sold Out'
-                    : 'Book Now'}
+                  {hasEventStarted(event, currentTime)
+                    ? 'Event Started'
+                    : event.available_tickets === 0
+                      ? 'Sold Out'
+                      : 'Book Now'}
                 </button>
               </div>
             ))}
@@ -257,7 +510,7 @@ function App() {
           event={selectedEvent}
           token={token}
           onClose={() => setSelectedEvent(null)}
-          onBooked={loadEvents}
+          onBooked={() => loadEvents(appliedFilters)}
         />
       )}
     </div>

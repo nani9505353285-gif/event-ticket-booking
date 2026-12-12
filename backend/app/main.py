@@ -51,7 +51,10 @@ def root():
     return {"message": "Event Ticket Booking System API"}
 
 
-@app.get("/api/events")
+@app.get(
+    "/api/events",
+    dependencies=[Depends(get_current_user)]
+)
 def list_events(
     search: str | None = None,
     category: str | None = None
@@ -452,7 +455,10 @@ from datetime import date as CalendarDate
 from fastapi import Query
 
 
-@app.get("/api/events/search")
+@app.get(
+    "/api/events/search",
+    dependencies=[Depends(get_current_user)]
+)
 def search_events(
     name: str | None = None,
     venue: str | None = None,

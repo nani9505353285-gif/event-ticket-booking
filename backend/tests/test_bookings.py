@@ -51,7 +51,12 @@ def test_book_tickets():
     assert response.json()["quantity"] == 2
     assert response.json()["total_price"] == 1000
 
-    events = client.get("/api/events").json()
+    
+    events = client.get(
+        "/api/events",
+        headers={"Authorization": f"Bearer {token}"}
+    ).json()
+
     assert events[0]["available_tickets"] == 98
     
 def prepare_booking():
@@ -97,7 +102,7 @@ def test_insufficient_tickets():
     )
 
     assert response.status_code == 400
-    events = client.get("/api/events").json()
+    events = client.get("/api/events", headers=headers).json()
     assert events[0]["available_tickets"] == 10
 
 
@@ -258,7 +263,7 @@ def test_cannot_delete_booked_event():
 
     assert response.status_code == 409
 
-    events = client.get("/api/events").json()
+    events = client.get("/api/events", headers=headers).json()
     assert len(events) == 1
     assert events[0]["available_tickets"] == 8
 

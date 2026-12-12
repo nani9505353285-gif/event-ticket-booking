@@ -433,3 +433,15 @@ def get_user_profile(
         "email": user["email"],
         "role": user["role"]
     }
+
+@app.get(
+    "/api/admin/events",
+    dependencies=[Depends(require_admin)]
+)
+def list_admin_events():
+    with closing(get_connection()) as connection:
+        rows = connection.execute(
+            "SELECT * FROM events ORDER BY id"
+        ).fetchall()
+
+        return [dict(row) for row in rows]

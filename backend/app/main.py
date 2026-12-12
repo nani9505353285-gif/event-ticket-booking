@@ -445,3 +445,85 @@ def list_admin_events():
         ).fetchall()
 
         return [dict(row) for row in rows]
+
+from datetime import date as CalendarDate
+from fastapi import Query
+
+
+@app.get("/api/events/search")
+def search_events(
+    name: str | None = None,
+    venue: str | None = None,
+    category: str | None = None,
+    start_date: CalendarDate | None = None,
+    end_date: CalendarDate | None = None,
+    min_price: float | None = Query(default=None, ge=0),
+    max_price: float | None = Query(default=None, ge=0)
+):
+    if (
+        min_price is not None
+        and max_price is not None
+        and min_price > max_price
+    ):
+        raise HTTPException(
+            status_code=422,
+            detail="Minimum price cannot exceed maximum price"
+        )
+
+    if (
+        start_date is not None
+        and end_date is not None
+        and start_date > end_date
+    ):
+        raise HTTPException(
+            status_code=422,
+            detail="Start date cannot be after end date"
+        )
+
+    current_time = datetime.now(IST).strftime(
+        "%Y-%m-%d %H:%M"
+    )
+
+    query = """
+        SELECT * FROM events
+        WHERE datetime(date || ' ' || time) > datetime(?)
+    """
+
+    parameters = [current_time]
+
+    if name and name.strip():
+        query += " AND instr(LOWER(name), LOWER(?)) > 0"
+        parameters.append(name.strip())
+
+    if venue and venue.strip():
+        query += " AND instr(LOWER(location), LOWER(?)) > 0"
+        parameters.append(venue.strip())
+
+    if category and category.strip():
+        query += " AND LOWER(category) = LOWER(?)"
+        parameters.append(category.strip())
+
+    if start_date is not None:
+        query += " AND date >= ?"
+        parameters.append(start_date.isoformat())
+
+    if end_date is not None:
+        query += " AND date <= ?"
+        parameters.append(end_date.isoformat())
+
+    if min_price is not None:
+        query += " AND price >= ?"
+        parameters.append(min_price)
+
+    if max_price is not None:
+        query += " AND price <= ?"
+        parameters.append(max_price)
+
+    query += " ORDER BY date, time, id"
+
+    with closing(get_connection()) as connection:
+        rows = connection.execute(
+            query, parameters
+        ).fetchall()
+
+        return [dict(row) for row in rows]

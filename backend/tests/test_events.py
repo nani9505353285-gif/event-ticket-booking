@@ -489,3 +489,180 @@ def test_normal_user_cannot_view_admin_events():
             app.dependency_overrides.pop(
                 get_current_user, None
             )
+
+def create_advanced_search_events():
+    events = [
+        {
+            "event_code": "SEARCH001",
+            "name": "Music Concert",
+            "category": "Music",
+            "location": "Hyderabad",
+            "date": "2099-02-10",
+            "time": "18:00",
+            "price": 500,
+            "available_tickets": 100
+        },
+        {
+            "event_code": "SEARCH002",
+            "name": "Tech Conference",
+            "category": "Technology",
+            "location": "Bangalore",
+            "date": "2099-03-15",
+            "time": "10:00",
+            "price": 1500,
+            "available_tickets": 100
+        }
+    ]
+
+    for event in events:
+        response = client.post("/api/events", json=event)
+        assert response.status_code == 201
+
+
+def test_advanced_search_by_name():
+    create_advanced_search_events()
+
+    response = client.get(
+        "/api/events/search",
+        params={"name": "concert"}
+    )
+
+    assert response.status_code == 200
+    assert len(response.json()) == 1
+    assert response.json()[0]["event_code"] == "SEARCH001"
+
+
+def test_advanced_search_by_venue():
+    create_advanced_search_events()
+
+    response = client.get(
+        "/api/events/search",
+        params={"venue": "bangalore"}
+    )
+
+    assert response.status_code == 200
+    assert len(response.json()) == 1
+    assert response.json()[0]["event_code"] == "SEARCH002"
+
+
+def test_advanced_search_by_category():
+    create_advanced_search_events()
+
+    response = client.get(
+        "/api/events/search",
+        params={"category": "music"}
+    )
+
+    assert response.status_code == 200
+    assert len(response.json()) == 1
+    assert response.json()[0]["event_code"] == "SEARCH001"
+
+
+def test_advanced_search_by_date_range():
+    create_advanced_search_events()
+
+    response = client.get(
+        "/api/events/search",
+        params={
+            "start_date": "2099-02-01",
+            "end_date": "2099-02-28"
+        }
+    )
+
+    assert response.status_code == 200
+    assert len(response.json()) == 1
+    assert response.json()[0]["event_code"] == "SEARCH001"
+
+
+def test_advanced_search_by_price_range():
+    create_advanced_search_events()
+
+    response = client.get(
+        "/api/events/search",
+        params={
+            "min_price": 1000,
+            "max_price": 2000
+        }
+    )
+
+    assert response.status_code == 200
+    assert len(response.json()) == 1
+    assert response.json()[0]["event_code"] == "SEARCH002"
+
+
+def test_advanced_search_combined_filters():
+    create_advanced_search_events()
+
+    response = client.get(
+        "/api/events/search",
+        params={
+            "name": "music",
+            "venue": "hyderabad",
+            "category": "Music",
+            "min_price": 100,
+            "max_price": 1000
+        }
+    )
+
+    assert response.status_code == 200
+    assert len(response.json()) == 1
+    assert response.json()[0]["event_code"] == "SEARCH001"
+
+
+def test_advanced_search_no_results():
+    create_advanced_search_events()
+
+    response = client.get(
+        "/api/events/search",
+        params={"name": "Nonexistent Event"}
+    )
+
+    assert response.status_code == 200
+    assert response.json() == []
+
+
+def test_advanced_search_invalid_price_range():
+    response = client.get(
+        "/api/events/search",
+        params={
+            "min_price": 2000,
+            "max_price": 100
+        }
+    )
+
+    assert response.status_code == 422
+
+
+def test_advanced_search_invalid_date_range():
+    response = client.get(
+        "/api/events/search",
+        params={
+            "start_date": "2099-03-01",
+            "end_date": "2099-02-01"
+        }
+    )
+
+    assert response.status_code == 422
+
+
+def test_advanced_search_excludes_past_events():
+    create_advanced_search_events()
+
+    create_event_for_upcoming_test(
+        "SEARCH003",
+        "2020-01-01",
+        "10:00"
+    )
+
+    response = client.get("/api/events/search")
+
+    assert response.status_code == 200
+
+    codes = [
+        event["event_code"]
+        for event in response.json()
+    ]
+
+    assert "SEARCH003" not in codes
+    assert "SEARCH001" in codes
+    assert "SEARCH002" in codes

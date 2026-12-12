@@ -35,7 +35,9 @@ def init_db():
         "PRAGMA table_info(events)"
     ).fetchall()
 
-    column_names = [column["name"] for column in columns]
+    column_names = [
+        column["name"] for column in columns
+    ]
 
     if "time" not in column_names:
         connection.execute("""
@@ -61,10 +63,28 @@ def init_db():
             quantity INTEGER NOT NULL CHECK(quantity > 0),
             total_price REAL NOT NULL,
             booked_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+            status TEXT NOT NULL DEFAULT 'confirmed'
+                CHECK(status IN ('confirmed', 'cancelled')),
             FOREIGN KEY (user_id) REFERENCES users(id),
             FOREIGN KEY (event_id) REFERENCES events(id)
         )
     """)
+
+    booking_columns = connection.execute(
+        "PRAGMA table_info(bookings)"
+    ).fetchall()
+
+    booking_column_names = [
+        column["name"] for column in booking_columns
+    ]
+
+    if "status" not in booking_column_names:
+        connection.execute("""
+            ALTER TABLE bookings
+            ADD COLUMN status TEXT NOT NULL
+            DEFAULT 'confirmed'
+            CHECK(status IN ('confirmed', 'cancelled'))
+        """)
 
     connection.commit()
     connection.close()

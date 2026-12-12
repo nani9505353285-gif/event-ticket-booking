@@ -393,9 +393,7 @@ def book_tickets(
 
 
 @app.get("/api/bookings")
-def get_booking_history(
-    user=Depends(get_current_user)
-):
+def get_booking_history(user=Depends(get_current_user)):
     with closing(get_connection()) as connection:
         bookings = connection.execute(
             """
@@ -410,7 +408,8 @@ def get_booking_history(
                 events.time,
                 bookings.quantity,
                 bookings.total_price,
-                bookings.booked_at
+                bookings.booked_at,
+                bookings.status
             FROM bookings
             JOIN events
                 ON bookings.event_id = events.id
@@ -420,7 +419,9 @@ def get_booking_history(
             (user["id"],)
         ).fetchall()
 
-        return [dict(booking) for booking in bookings]
+        return [
+            dict(booking) for booking in bookings
+        ]
 
 
 @app.get("/api/auth/me")
@@ -602,4 +603,94 @@ def add_event_seats(
             **dict(event),
             "seats_added": request.seats,
             "message": "Seats added successfully"
+        }
+
+# Booking cancellation
+
+@app.post("/api/bookings/{booking_id}/cancel")
+def cancel_booking(
+    booking_id: int,
+    user=Depends(get_current_user)
+):
+    with closing(get_connection()) as connection:
+        connection.execute("BEGIN IMMEDIATE")
+
+        booking = connection.execute(
+            """
+            SELECT
+                bookings.*,
+                events.date,
+                events.time
+            FROM bookings
+            JOIN events
+                ON bookings.event_id = events.id
+            WHERE bookings.id = ?
+            """,
+            (booking_id,)
+        ).fetchone()
+
+        if booking is None:
+            raise HTTPException(
+                status_code=404,
+                detail="Booking not found"
+            )
+
+        if booking["user_id"] != user["id"]:
+            raise HTTPException(
+                status_code=403,
+                detail="You can only cancel your own bookings"
+            )
+
+        if booking["status"] == "cancelled":
+            raise HTTPException(
+                status_code=400,
+                detail="Booking is already cancelled"
+            )
+
+        try:
+            event_start = datetime.strptime(
+                f"{booking['date']} {booking['time']}",
+                "%Y-%m-%d %H:%M"
+            ).replace(tzinfo=IST)
+
+        except ValueError:
+            raise HTTPException(
+                status_code=400,
+                detail="Invalid event date or time"
+            )
+
+        if event_start <= datetime.now(IST):
+            raise HTTPException(
+                status_code=400,
+                detail="Cannot cancel after the event starts"
+            )
+
+        connection.execute(
+            """
+            UPDATE bookings
+            SET status = 'cancelled'
+            WHERE id = ?
+            """,
+            (booking_id,)
+        )
+
+        connection.execute(
+            """
+            UPDATE events
+            SET available_tickets = available_tickets + ?
+            WHERE id = ?
+            """,
+            (
+                booking["quantity"],
+                booking["event_id"]
+            )
+        )
+
+        connection.commit()
+
+        return {
+            "id": booking_id,
+            "status": "cancelled",
+            "tickets_restored": booking["quantity"],
+            "message": "Booking cancelled successfully"
         }

@@ -94,3 +94,32 @@ def test_positive_integer_quantity_is_accepted():
     )
 
     assert booking.quantity == 2
+
+def test_event_listing_requires_authentication():
+    response = client.get("/api/events")
+
+    assert response.status_code == 401
+
+
+def test_event_search_requires_authentication():
+    response = client.get("/api/events/search")
+
+    assert response.status_code == 401
+
+
+def test_event_listing_rejects_invalid_token():
+    response = client.get(
+        "/api/events",
+        headers={"Authorization": "Bearer invalid-token"}
+    )
+
+    assert response.status_code == 401
+
+
+def test_event_search_rejects_invalid_token():
+    response = client.get(
+        "/api/events/search",
+        headers={"Authorization": "Bearer invalid-token"}
+    )
+
+    assert response.status_code == 401

@@ -27,15 +27,14 @@ function Booking({ event, token, onClose, onBooked }) {
     setLoading(true)
 
     try {
-      const response = await fetch('/api/bookings', {
+      const response = await fetch(`/api/events/${event.id}/book`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
           Authorization: `Bearer ${token}`
         },
         body: JSON.stringify({
-          event_id: event.id,
-          quantity: quantity
+          tickets: quantity
         })
       })
 
@@ -75,7 +74,7 @@ function Booking({ event, token, onClose, onBooked }) {
         <h3>{event.name}</h3>
         <p>Location: {event.location}</p>
         <p>Date: {event.date}</p>
-<p>Time: {event.time}</p>
+        <p>Time: {event.time}</p>
         <p>Price per ticket: ₹{event.price}</p>
         <p>Available: {event.available_tickets}</p>
 
